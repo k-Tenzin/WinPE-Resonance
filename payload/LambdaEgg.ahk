@@ -10,7 +10,7 @@ TransKey := "190052" ; RGB: 25, 0, 82
 GameDir  := "X:\Program Files (x86)\Half-Life-Portable"
 SaveDir  := GameDir . "\valve\save"
 Engine   := GameDir . "\xash3d.exe"
-Params   := "-width 800 -height 600 +fps_max 60"
+Params   := "-ref soft -width 800 -height 600 +fps_max 60"
 
 ; ==========================================
 ; SETUP THE GUI
