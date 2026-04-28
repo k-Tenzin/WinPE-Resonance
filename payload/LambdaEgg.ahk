@@ -25,7 +25,6 @@ return
 ; TRIGGER EVENT
 ; ==========================================
 LaunchHL:
-Process, Close, setup.exe
-Run, cmd.exe /c "%A_ScriptDir%\hl.bat"
+RunWait, cmd.exe /c "%A_ScriptDir%\hl.bat"
 
 ExitApp
