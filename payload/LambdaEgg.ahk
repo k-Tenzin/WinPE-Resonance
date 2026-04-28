@@ -1,4 +1,5 @@
 #NoEnv
+#Persistent
 #SingleInstance Force
 SetWorkingDir %A_ScriptDir%
 
@@ -25,6 +26,5 @@ return
 ; TRIGGER EVENT
 ; ==========================================
 LaunchHL:
-RunWait, cmd.exe /c "%A_ScriptDir%\hl.bat"
-
-ExitApp
+Run, %A_ScriptDir%\hl.bat, , Hide
+return
