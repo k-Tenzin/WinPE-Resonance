@@ -1,0 +1,16 @@
+
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.dbmdl
+*.jfm
+
+Temp/
+mount/
+iso_files/
+*.iso
+*.wim
+
+.DS_Store
