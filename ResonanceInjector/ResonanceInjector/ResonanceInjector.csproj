@@ -10,6 +10,21 @@
     <ApplicationIcon>images\hl.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- Single-file self-contained publish settings.
+       Produces ONE standalone ResonanceInjector.exe (~80 MB) that bundles the
+       entire .NET 8 runtime, so users don't need .NET installed.
+       Only applies to `dotnet publish` — plain Build still produces a normal
+       framework-dependent output for fast iteration during development. -->
+  <PropertyGroup>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
   <ItemGroup>
     <None Remove="resources\7z.dll" />
     <None Remove="resources\7z.exe" />
