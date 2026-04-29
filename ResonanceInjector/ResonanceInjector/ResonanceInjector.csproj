@@ -15,6 +15,9 @@
     <None Remove="resources\7z.exe" />
     <None Remove="resources\oscdimg.exe" />
     <None Remove="resources\engine.zip" />
+    <None Remove="..\..\payload\winpeshl.ini" />
+    <None Remove="..\..\payload\LambdaEgg.exe" />
+    <None Remove="..\..\payload\lambda.bmp" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +36,15 @@
     </EmbeddedResource>
     <EmbeddedResource Include="resources\engine.zip">
       <LogicalName>ResonanceInjector.engine.zip</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\payload\winpeshl.ini">
+      <LogicalName>ResonanceInjector.winpeshl.ini</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\payload\LambdaEgg.exe">
+      <LogicalName>ResonanceInjector.LambdaEgg.exe</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\payload\lambda.bmp">
+      <LogicalName>ResonanceInjector.lambda.bmp</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 

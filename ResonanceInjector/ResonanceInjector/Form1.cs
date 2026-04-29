@@ -15,15 +15,128 @@ namespace ResonanceInjector
         private int clickCount = 0;
         private DateTime lastClickTime = DateTime.MinValue;
 
+        // Tracks whether an injection is currently running so we can warn before closing the form
+        private bool isInjecting = false;
+
         public Form1()
         {
             InitializeComponent();
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             pictureBox1.BackColor = Color.Transparent;
+            this.FormClosing += Form1_FormClosing;
         }
 
-        private void Form1_Load(object sender, EventArgs e) => AutoDetectHalfLife();
+        // Warns the user if they try to close the form during an active injection.
+        // Aborting mid-flight can leave a dangling DISM mount that requires manual cleanup.
+        private void Form1_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (!isInjecting) return;
+
+            var result = MessageBox.Show(
+                "An injection is currently in progress.\n\n" +
+                "Closing now may leave a dangling DISM mount and orphaned files in your temp folder. " +
+                "To recover, you may need to run the following from an elevated Command Prompt:\n\n" +
+                "    dism.exe /Cleanup-Mountpoints\n\n" +
+                "Are you sure you want to close?",
+                "Injection in Progress",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+
+            if (result == DialogResult.No) e.Cancel = true;
+        }
+
+        // Formats a byte count as a human-readable size (e.g. "5.2 GB")
+        private static string FormatSize(long bytes)
+        {
+            string[] units = { "B", "KB", "MB", "GB", "TB" };
+            double size = bytes;
+            int unit = 0;
+            while (size >= 1024 && unit < units.Length - 1)
+            {
+                size /= 1024;
+                unit++;
+            }
+            return $"{size:0.##} {units[unit]}";
+        }
+
+        private void Form1_Load(object sender, EventArgs e)
+        {
+            AutoDetectHalfLife();
+            CheckStaleBuild();
+        }
+
+        // Detects a leftover %TEMP%\ResonanceBuild folder from a previous crashed run
+        // and offers to clean it up (including any dangling DISM mount).
+        private async void CheckStaleBuild()
+        {
+            string baseTemp = Path.Combine(Path.GetTempPath(), "ResonanceBuild");
+            if (!Directory.Exists(baseTemp)) return;
+
+            var result = MessageBox.Show(
+                "Leftover files from a previous injection run were found in your temp folder. " +
+                "This usually means a previous run was interrupted before it could clean up.\n\n" +
+                "Would you like to clean it up now? This will:\n" +
+                "   • Unmount any dangling DISM image\n" +
+                "   • Run 'dism.exe /Cleanup-Mountpoints' to clear orphaned mounts\n" +
+                "   • Delete the leftover temp folder\n\n" +
+                $"Path: {baseTemp}",
+                "Previous Run Detected",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (result != DialogResult.Yes) return;
+
+            btnInject.Enabled = false;
+            btnInject.Text = "Cleaning up...";
+            progressBar.Style = ProgressBarStyle.Marquee;
+
+            try
+            {
+                await Task.Run(() =>
+                {
+                    string mountDir = Path.Combine(baseTemp, "Mount");
+
+                    // Best-effort unmount of any stale mount at that path
+                    if (Directory.Exists(mountDir))
+                    {
+                        try { RunCLI("dism.exe", $"/Unmount-Image /MountDir:\"{mountDir}\" /Discard"); } catch { }
+                    }
+
+                    // Clean any orphaned mountpoints DISM is still tracking internally
+                    try { RunCLI("dism.exe", "/Cleanup-Mountpoints"); } catch { }
+
+                    // Finally, delete the leftover folder
+                    try { Directory.Delete(baseTemp, true); } catch { }
+                });
+
+                if (Directory.Exists(baseTemp))
+                {
+                    MessageBox.Show(
+                        "Cleanup partially completed, but the temp folder could not be fully deleted. " +
+                        "You may need to delete it manually:\n\n" + baseTemp,
+                        "Partial Cleanup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                else
+                {
+                    MessageBox.Show("Cleanup complete.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Cleanup encountered an issue:\n\n{ex.Message}\n\n" +
+                    "You may need to manually run 'dism.exe /Cleanup-Mountpoints' from an elevated Command Prompt.",
+                    "Cleanup Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                progressBar.Style = ProgressBarStyle.Continuous;
+                progressBar.Value = 0;
+                btnInject.Enabled = true;
+                btnInject.Text = "Inject";
+            }
+        }
 
         private void AutoDetectHalfLife()
         {
@@ -97,7 +210,9 @@ namespace ResonanceInjector
             if (sfd.ShowDialog() == DialogResult.OK) txtExportLoc.Text = sfd.FileName;
         }
 
-        private void btnCancel_Click(object sender, EventArgs e) => Application.Exit();
+        // Use Close() instead of Application.Exit() so the FormClosing handler
+        // can warn if an injection is in progress.
+        private void btnCancel_Click(object sender, EventArgs e) => this.Close();
 
         private void lnkGithub_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
@@ -132,6 +247,75 @@ namespace ResonanceInjector
             string windowsIso = txtWindowsIso.Text;
             string exportLoc = txtExportLoc.Text;
 
+            // --- Disk space pre-flight ---
+            // Estimates: ~1.5x ISO needed in temp (extracted ISO + WIM staging + tools),
+            //            ~1.0x ISO for the output file. If both are on the same drive, sum them.
+            long isoSize;
+            try { isoSize = new FileInfo(windowsIso).Length; }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not read source ISO:\n\n{ex.Message}", "File Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            long requiredTemp   = (long)(isoSize * 1.5);
+            long requiredOutput = (long)(isoSize * 1.0);
+
+            string tempRoot   = Path.GetPathRoot(Path.GetTempPath()) ?? "C:\\";
+            string outputRoot = Path.GetPathRoot(Path.GetFullPath(exportLoc)) ?? tempRoot;
+            bool sameDrive    = string.Equals(tempRoot, outputRoot, StringComparison.OrdinalIgnoreCase);
+
+            try
+            {
+                long tempFree = new DriveInfo(tempRoot).AvailableFreeSpace;
+                long needed   = sameDrive ? requiredTemp + requiredOutput : requiredTemp;
+                if (tempFree < needed)
+                {
+                    MessageBox.Show(
+                        $"Not enough free space on drive {tempRoot}.\n\n" +
+                        $"Required: ~{FormatSize(needed)}\n" +
+                        $"Available: {FormatSize(tempFree)}\n\n" +
+                        $"Please free up space and try again.",
+                        "Insufficient Disk Space", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                if (!sameDrive)
+                {
+                    long outputFree = new DriveInfo(outputRoot).AvailableFreeSpace;
+                    if (outputFree < requiredOutput)
+                    {
+                        MessageBox.Show(
+                            $"Not enough free space on drive {outputRoot} for the output ISO.\n\n" +
+                            $"Required: ~{FormatSize(requiredOutput)}\n" +
+                            $"Available: {FormatSize(outputFree)}",
+                            "Insufficient Disk Space", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not check disk space:\n\n{ex.Message}", "Disk Check Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                // Don't block — let the user proceed at their own risk
+            }
+
+            // --- Confirmation dialog ---
+            string confirm =
+                $"This will create a NEW bootable Windows ISO with Half-Life embedded. Your original ISO will not be modified.\n\n" +
+                $"Source ISO:        {FormatSize(isoSize)}\n" +
+                $"Output ISO:        ~{FormatSize(isoSize)}\n" +
+                $"Temp space needed: ~{FormatSize(requiredTemp)}\n" +
+                $"Estimated time:    3 to 10 minutes\n\n" +
+                $"⚠ Do NOT close this window or shut down your PC during injection.\n" +
+                $"Interrupting the process can leave Windows DISM in an inconsistent state " +
+                $"that requires manual cleanup.\n\n" +
+                $"Continue?";
+
+            if (MessageBox.Show(confirm, "Confirm Injection", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+                return;
+
+            isInjecting = true;
             btnInject.Enabled = false;
             btnInject.Text = "Starting...";
             progressBar.Value = 0;
@@ -168,14 +352,26 @@ namespace ResonanceInjector
                     SetMarquee(false);
 
                     // --- Step 3: Inject engine binaries ---
+                    // NOTE: This path must match GameDir in LambdaEgg.ahk (X:\Program Files (x86)\Half-Life-Portable)
                     SetStatus("Injecting Engine...", 45);
-                    string gameDir = Path.Combine(mountDir, @"Program Files\Half-Life");
+                    string gameDir = Path.Combine(mountDir, @"Program Files (x86)\Half-Life-Portable");
                     Directory.CreateDirectory(gameDir);
                     RunCLI(Path.Combine(toolsDir, "7z.exe"), $"x \"{Path.Combine(toolsDir, "engine.zip")}\" -o\"{gameDir}\" -y");
 
                     // --- Step 4: Overlay user's valve assets ---
                     SetStatus("Injecting Valve Assets...", 60);
                     RunCLI("xcopy.exe", $"\"{Path.Combine(hlDir, "valve")}\\*\" \"{Path.Combine(gameDir, "valve")}\\\" /E /I /H /Y");
+
+                    // --- Step 4.5: Install WinPE shell hook ---
+                    // winpeshl.ini lives in System32; LambdaEgg.exe + lambda.bmp live in Windows
+                    // (per %SYSTEMROOT%\LambdaEgg.exe in the ini and the relative bmp path in the script).
+                    SetStatus("Installing Boot Shell...", 70);
+                    string windowsDir = Path.Combine(mountDir, "Windows");
+                    string system32Dir = Path.Combine(windowsDir, "System32");
+                    Directory.CreateDirectory(system32Dir);
+                    ExtractResource("ResonanceInjector.winpeshl.ini",  Path.Combine(system32Dir, "winpeshl.ini"));
+                    ExtractResource("ResonanceInjector.LambdaEgg.exe", Path.Combine(windowsDir,  "LambdaEgg.exe"));
+                    ExtractResource("ResonanceInjector.lambda.bmp",   Path.Combine(windowsDir,  "lambda.bmp"));
 
                     // --- Step 5: Commit and unmount WIM (DISM again, use marquee) ---
                     SetStatus("Saving Image...", 75);
@@ -201,6 +397,7 @@ namespace ResonanceInjector
             {
                 // Always clean up temp files and reset the UI
                 if (Directory.Exists(baseTemp)) try { Directory.Delete(baseTemp, true); } catch { }
+                isInjecting = false;
                 this.Invoke(new Action(() =>
                 {
                     progressBar.Value = 0;
