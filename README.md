@@ -9,7 +9,7 @@
   <img src="https://github.com/k-Tenzin/WinPE-Resonance/blob/main/ResonanceInjector/ResonanceInjector/images/hl_windows.png" width="300"/>
 </p>
 
-Weekend project that hides a fully playable, CPU-rendered port of *Half-Life 1* directly inside the Windows setup screen (WinPE). 
+Weekend project created that hides a fully playable, CPU-rendered port of *Half-Life 1* directly inside the Windows setup screen (WinPE). 
 
 I got the idea while messing around with `autounattend.xml` injections for custom Windows ISOs. The tool drops a discreet Lambda logo behind the standard Windows Setup interface. Click it, and it launches Half-Life.
 
