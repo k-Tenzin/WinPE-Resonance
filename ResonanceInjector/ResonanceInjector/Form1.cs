@@ -360,10 +360,13 @@ namespace ResonanceInjector
 
                     // --- Step 3: Inject engine binaries ---
                     // NOTE: This path must match GameDir in LambdaEgg.ahk (X:\Program Files (x86)\Half-Life-Portable)
+                    // engine.zip already contains a top-level Half-Life-Portable\ folder, so we extract
+                    // into the PARENT directory to avoid double-nesting (Half-Life-Portable\Half-Life-Portable\...)
                     SetStatus("Injecting Engine...", 45);
-                    string gameDir = Path.Combine(mountDir, @"Program Files (x86)\Half-Life-Portable");
-                    Directory.CreateDirectory(gameDir);
-                    RunCLI(Path.Combine(toolsDir, "7z.exe"), $"x \"{Path.Combine(toolsDir, "engine.zip")}\" -o\"{gameDir}\" -y");
+                    string parentDir = Path.Combine(mountDir, @"Program Files (x86)");
+                    string gameDir = Path.Combine(parentDir, "Half-Life-Portable");
+                    Directory.CreateDirectory(parentDir);
+                    RunCLI(Path.Combine(toolsDir, "7z.exe"), $"x \"{Path.Combine(toolsDir, "engine.zip")}\" -o\"{parentDir}\" -y");
 
                     // --- Step 4: Overlay user's valve assets ---
                     SetStatus("Injecting Valve Assets...", 60);
