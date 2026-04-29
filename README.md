@@ -4,7 +4,7 @@
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://www.microsoft.com/windows)
 [![Admin: Required](https://img.shields.io/badge/Rights-Administrator-red.svg)](#requirements)
 
-![Project Logo](https://github.com/k-Tenzin/WinPE-Resonance/blob/main/ResonanceInjector/ResonanceInjector/images/hl_lambda.png)
+![Project Logo](https://github.com/k-Tenzin/WinPE-Resonance/blob/main/ResonanceInjector/ResonanceInjector/images/hl_windows.png)
 
 Weekend project that hides a fully playable, CPU-rendered port of *Half-Life 1* directly inside the Windows setup screen (WinPE). 
 
