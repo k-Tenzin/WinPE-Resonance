@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>LambdaEgg</RootNamespace>
+    <AssemblyName>LambdaEgg</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- Single-file self-contained build: produces a standalone LambdaEgg.exe
+       that runs in WinPE without requiring .NET to be installed. -->
+  <PropertyGroup>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- Auto-copy the published exe into payload/ so ResonanceInjector picks it up
+       on its next build. Only runs after `dotnet publish`, not on plain Build. -->
+  <Target Name="CopyToPayload" AfterTargets="Publish">
+    <Copy
+      SourceFiles="$(PublishDir)$(AssemblyName).exe"
+      DestinationFiles="$(MSBuildProjectDirectory)\..\payload\LambdaEgg.exe"
+      OverwriteReadOnlyFiles="true" />
+    <Message Text="Copied LambdaEgg.exe to payload\" Importance="high" />
+  </Target>
+
+</Project>
