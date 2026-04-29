@@ -4,7 +4,7 @@
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://www.microsoft.com/windows)
 [![Admin: Required](https://img.shields.io/badge/Rights-Administrator-red.svg)](#requirements)
 
-<p align="center">
+<p align="left">
   <img src="https://github.com/k-Tenzin/WinPE-Resonance/blob/main/ResonanceInjector/ResonanceInjector/images/hl_windows.png" width="300"/>
 </p>
 
