@@ -12,15 +12,28 @@
   </PropertyGroup>
 
   <!-- Single-file self-contained build: produces a standalone LambdaEgg.exe
-       that runs in WinPE without requiring .NET to be installed. -->
+       that runs in WinPE without requiring .NET to be installed.
+
+       Optimized for SIZE since this exe gets embedded inside ResonanceInjector
+       and bloats the final installer. The big win:
+         - PublishReadyToRun=false: drops AOT-precompiled native code paths.
+           Saves ~35 MB. Costs ~50ms extra startup—irrelevant for a launcher
+           that runs once per WinPE boot.
+         - DebugType=none: no debug symbols at all in the final binary.
+           Saves ~1–2 MB.
+
+       NOTE: Trimming (PublishTrimmed) is NOT used. .NET 8+ blocks trimming
+       on WinForms apps with hard error NETSDK1175 because WinForms relies
+       heavily on runtime reflection that trimming would break. -->
   <PropertyGroup>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishReadyToRun>false</PublishReadyToRun>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <DebugType>embedded</DebugType>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <!-- Auto-copy the published exe into payload/ so ResonanceInjector picks it up

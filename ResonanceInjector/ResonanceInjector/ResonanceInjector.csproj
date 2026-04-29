@@ -11,18 +11,28 @@
   </PropertyGroup>
 
   <!-- Single-file self-contained publish settings.
-       Produces ONE standalone ResonanceInjector.exe (~80 MB) that bundles the
-       entire .NET 8 runtime, so users don't need .NET installed.
+       Produces ONE standalone ResonanceInjector.exe that bundles the entire
+       .NET 8 runtime, so users don't need .NET installed.
        Only applies to `dotnet publish` — plain Build still produces a normal
-       framework-dependent output for fast iteration during development. -->
+       framework-dependent output for fast iteration during development.
+
+       Size optimizations (matches LambdaEgg's config):
+         - PublishReadyToRun=false: skips AOT pre-compilation. Saves ~25 MB.
+           Tradeoff is ~100ms extra cold-startup—invisible for a tool that
+           then spends 5+ minutes doing DISM work.
+
+       NOTE: Trimming (PublishTrimmed) is NOT used. .NET 8+ blocks trimming
+       on WinForms apps with hard error NETSDK1175 because WinForms relies
+       heavily on runtime reflection that trimming would break. -->
   <PropertyGroup>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishReadyToRun>false</PublishReadyToRun>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <DebugType>embedded</DebugType>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>
