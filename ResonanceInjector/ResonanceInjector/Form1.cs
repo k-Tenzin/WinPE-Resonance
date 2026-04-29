@@ -346,9 +346,16 @@ namespace ResonanceInjector
                     RunCLI(Path.Combine(toolsDir, "7z.exe"), $"x \"{windowsIso}\" -o\"{isoExtractDir}\" -y");
 
                     // --- Step 2: Mount WIM (DISM gives no progress output, use marquee) ---
+                    // Index 2 is "Microsoft Windows Setup" — the image that actually runs when
+                    // you boot a Windows install ISO. Index 1 is "Microsoft Windows PE", which
+                    // is the recovery environment and isn't loaded during normal setup.
                     SetStatus("Mounting WIM...", 25);
                     SetMarquee(true);
-                    RunCLI("dism.exe", $"/Mount-Image /ImageFile:\"{Path.Combine(isoExtractDir, @"sources\boot.wim")}\" /Index:1 /MountDir:\"{mountDir}\"");
+                    string bootWim = Path.Combine(isoExtractDir, @"sources\boot.wim");
+                    // Clear the read-only attribute that 7z preserves from the source ISO
+                    // (ISOs are read-only by nature, so extracted files often inherit that flag).
+                    try { RunCLI("attrib.exe", $"-R \"{bootWim}\""); } catch { }
+                    RunCLI("dism.exe", $"/Mount-Image /ImageFile:\"{bootWim}\" /Index:2 /MountDir:\"{mountDir}\"");
                     SetMarquee(false);
 
                     // --- Step 3: Inject engine binaries ---
