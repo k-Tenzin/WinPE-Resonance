@@ -1,4 +1,10 @@
-# WinPE-Resonance
+# WinPE-Resonance: Half-Life Injection Tool
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://www.microsoft.com/windows)
+[![Admin: Required](https://img.shields.io/badge/Rights-Administrator-red.svg)](#requirements)
+
+![Project Logo](https://raw.githubusercontent.com/k-Tenzin/WinPE-Resonance/main/images/hl_lambda.png)
 
 Weekend project that hides a fully playable, CPU-rendered port of *Half-Life 1* directly inside the Windows setup screen (WinPE). 
 
