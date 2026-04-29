@@ -14,8 +14,19 @@ Weekend project that hides a fully playable, CPU-rendered port of *Half-Life 1* 
 I got the idea while messing around with `autounattend.xml` injections for custom Windows ISOs. The tool drops a discreet Lambda logo behind the standard Windows Setup interface. Click it, and it launches Half-Life.
 
 ## What You Need
-* **A copy of Half-Life 1 on Steam.** * **Important:** You must use the PRE-25th Anniversary version. *(Right-click Half-Life in Steam > Properties > Betas > Beta Participation > select `steam_legacy - Pre-25th Anniversary Build`).*
+* **A copy of Half-Life 1 on Steam.** **Important:** You must use the PRE-25th Anniversary version. *(Right-click Half-Life in Steam → Properties → Betas → Beta Participation → select `steam_legacy - Pre-25th Anniversary Build`).*
+* **A Windows 10 or 11 ISO** to inject into. Microsoft's official Media Creation Tool or any standard install ISO will work.
+* **Administrator rights** — the injector uses DISM to mount and modify boot images.
+* **~30 GB free disk space** during the build (extracted ISO + WIM staging + output).
 
+## How To Use
+
+1. Launch `ResonanceInjector.exe` (you'll get a UAC prompt — click Yes).
+2. The Half-Life directory auto-detects from your Steam install. If it doesn't, click `...` and point it at your Half-Life folder.
+3. Click `...` next to **Windows image** and pick your Windows ISO. The export path auto-fills with `<your-iso-name>-HL.iso`.
+4. (Optional) Click `...` next to **Export location** to change where the output ISO will be saved.
+5. Click **Inject**. Confirm the dialog and wait 3–10 minutes. You'll hear a chime and the taskbar will pulse when it's done.
+6. Burn the resulting `*-HL.iso` to a USB drive (Rufus works well) and boot from it. The Lambda logo appears behind the Windows Setup screen — click it to play.
 
 ## Antivirus / SmartScreen Notice
 
@@ -30,20 +41,22 @@ The injector packages several legitimate command-line utilities inside its binar
 | `7z.exe` / `7z.dll` | Extracts the source Windows ISO and the Half-Life engine archive |
 | `oscdimg.exe` | Microsoft's official ISO-building tool. Repackages the modified files into a new bootable ISO |
 | `engine.zip` | The open-source [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) engine binaries |
-| `LambdaEgg.exe` | Small AutoHotkey-compiled launcher that draws the Lambda overlay during Windows Setup. *Note: AutoHotkey-compiled executables are commonly flagged by AV regardless of what they do.* |
+| `LambdaEgg.exe` | Small self-contained .NET launcher that draws the Lambda overlay during Windows Setup |
 
 ### Verifying the build yourself
 
-If you don't trust the prebuilt release, the most reliable option is to **clone this repo and build it yourself in Visual Studio**. The full source for the injector is in `ResonanceInjector/`, and the WinPE-side payload is in `payload/`.
+If you don't trust the prebuilt release, the most reliable option is to **clone this repo and build it yourself in Visual Studio**. The full source for the injector is in `ResonanceInjector/`, the WinPE shell launcher is in `LambdaEgg/`, and the WinPE-side payload assets are in `payload/`.
 
 For the prebuilt releases, every release on the [Releases page](https://github.com/k-Tenzin/WinPE-Resonance/releases) includes:
-- A SHA-256 hash for the binary
+- A SHA-256 hash for the binary (in the release notes)
 - A link to a fresh [VirusTotal](https://www.virustotal.com) scan
 
-Verify the hash before running:
+Verify the hash before running. In PowerShell:
 ```powershell
 Get-FileHash .\ResonanceInjector.exe -Algorithm SHA256
 ```
+
+Compare the output against the hash listed on the GitHub release page — if they match exactly, the file is intact and unmodified.
 
 ### If your AV quarantines it
 
@@ -54,8 +67,7 @@ Get-FileHash .\ResonanceInjector.exe -Algorithm SHA256
 For SmartScreen's "Windows protected your PC" dialog, click **More info** → **Run anyway**.
 
 
-## Technologies used and credits 
-
+## Technologies used and credits
 
 * **[Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs)** for the open-source GoldSrc engine clone.
 * **[Mesa3D (pal1000)](https://github.com/pal1000/mesa-dist-win)** for the CPU-based OpenGL wrapper (`opengl32.dll`), allowing the game to render without native GPU drivers.
