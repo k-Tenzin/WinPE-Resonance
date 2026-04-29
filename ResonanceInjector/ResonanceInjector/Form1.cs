@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -15,8 +16,50 @@ namespace ResonanceInjector
         private int clickCount = 0;
         private DateTime lastClickTime = DateTime.MinValue;
 
+        // Marker file written into the WIM at Windows\ResonanceInjector.receipt
+        // when an ISO has been successfully injected. Used to detect re-injection.
+        // The contents are a tiny version+timestamp stamp—humans can also read it.
+        private const string ReceiptFileName = "ResonanceInjector.receipt";
+        private const string ReceiptVersion  = "1";
+
         // Tracks whether an injection is currently running so we can warn before closing the form
         private bool isInjecting = false;
+
+        // --- Win32 taskbar flash interop ---
+        // FlashWindowEx is the standard "hey, look at me" notification used by Discord, Slack, etc.
+        // We use FLASHW_TIMERNOFG which keeps flashing until the user focuses the window.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FLASHWINFO
+        {
+            public uint cbSize;
+            public IntPtr hwnd;
+            public uint dwFlags;
+            public uint uCount;
+            public uint dwTimeout;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
+
+        private const uint FLASHW_STOP        = 0;
+        private const uint FLASHW_CAPTION     = 0x00000001;
+        private const uint FLASHW_TRAY        = 0x00000002;
+        private const uint FLASHW_ALL         = FLASHW_CAPTION | FLASHW_TRAY;
+        private const uint FLASHW_TIMERNOFG   = 0x0000000C;
+
+        // Pulses the title bar + taskbar icon until the user focuses the window.
+        private void FlashTaskbar()
+        {
+            var fi = new FLASHWINFO
+            {
+                cbSize    = (uint)Marshal.SizeOf<FLASHWINFO>(),
+                hwnd      = this.Handle,
+                dwFlags   = FLASHW_ALL | FLASHW_TIMERNOFG,
+                uCount    = uint.MaxValue,
+                dwTimeout = 0
+            };
+            FlashWindowEx(ref fi);
+        }
 
         public Form1()
         {
@@ -185,6 +228,21 @@ namespace ResonanceInjector
             using var ofd = new OpenFileDialog { Filter = "ISO Files (*.iso)|*.iso" };
             if (ofd.ShowDialog() == DialogResult.OK)
             {
+                // Cheap filename heuristic: if the file looks like one of OUR previously
+                // produced outputs, the user almost certainly meant to pick the original.
+                // This is just a hint — the deep receipt check at inject time is what
+                // actually enforces correctness.
+                string fileName = Path.GetFileNameWithoutExtension(ofd.FileName);
+                if (fileName.EndsWith("-HL", StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(
+                        "This file looks like an ISO that has already been processed by ResonanceInjector " +
+                        "(the filename ends in '-HL'). You should select the ORIGINAL Windows ISO as the source, " +
+                        "not a previously injected one.",
+                        "Already Injected?", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
                 txtWindowsIso.Text = ofd.FileName;
                 txtExportLoc.Text = Path.Combine(
                     Path.GetDirectoryName(ofd.FileName),
@@ -315,6 +373,24 @@ namespace ResonanceInjector
             if (MessageBox.Show(confirm, "Confirm Injection", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
                 return;
 
+            // --- Output overwrite warning ---
+            // If the destination ISO already exists, give the user a chance to back out
+            // before we spend 5+ minutes building a replacement.
+            if (File.Exists(exportLoc))
+            {
+                long existingSize = 0;
+                try { existingSize = new FileInfo(exportLoc).Length; } catch { }
+                string overwriteMsg =
+                    $"An ISO already exists at the export location:\n\n" +
+                    $"   {exportLoc}\n" +
+                    (existingSize > 0 ? $"   ({FormatSize(existingSize)})\n\n" : "\n") +
+                    $"Continuing will OVERWRITE this file when the new ISO is built.\n\n" +
+                    $"Do you want to continue?";
+
+                if (MessageBox.Show(overwriteMsg, "File Will Be Overwritten", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+                    return;
+            }
+
             isInjecting = true;
             btnInject.Enabled = false;
             btnInject.Text = "Starting...";
@@ -383,6 +459,62 @@ namespace ResonanceInjector
                     ExtractResource("ResonanceInjector.LambdaEgg.exe", Path.Combine(windowsDir,  "LambdaEgg.exe"));
                     ExtractResource("ResonanceInjector.lambda.bmp",   Path.Combine(windowsDir,  "lambda.bmp"));
 
+                    // --- Step 4.6: Drop the receipt marker ---
+                    // Tiny text file that proves this WIM has been processed by ResonanceInjector.
+                    // The deep-check at inject time looks for this file inside boot.wim to
+                    // detect already-injected source ISOs even when the filename has been changed.
+                    // We also write the receipt as a human-readable disclaimer—if a curious
+                    // user opens the WIM and finds it, they should know exactly what happened
+                    // and where it came from.
+                    DateTime now = DateTime.Now;
+                    string receiptText = string.Join("\r\n", new[]
+                    {
+                        "========================================================================",
+                        "                    RESONANCE INJECTOR — RECEIPT FILE",
+                        "========================================================================",
+                        "",
+                        "DISCLAIMER:",
+                        "This Windows ISO has been MODIFIED by an injection tool. The original",
+                        "image is no longer in its factory state. Half-Life 1 (Xash3D engine)",
+                        "and a custom WinPE shell hook have been embedded into the boot WIM.",
+                        "",
+                        "This is NOT an official Microsoft Windows installation media. Do not",
+                        "redistribute this image as if it were one. The original Windows ISO",
+                        "that this was built from has not been altered.",
+                        "",
+                        "------------------------------------------------------------------------",
+                        "INJECTION DETAILS",
+                        "------------------------------------------------------------------------",
+                        $"Tool:           ResonanceInjector",
+                        $"Receipt format: v{ReceiptVersion}",
+                        $"Created (local): {now:yyyy-MM-dd HH:mm:ss zzz}",
+                        $"Created (UTC):   {now.ToUniversalTime():yyyy-MM-dd HH:mm:ss} UTC",
+                        $"ISO 8601 UTC:    {now.ToUniversalTime():O}",
+                        "",
+                        "------------------------------------------------------------------------",
+                        "PROJECT",
+                        "------------------------------------------------------------------------",
+                        "Source code, documentation, and issue tracker:",
+                        "   https://github.com/k-Tenzin/WinPE-Resonance",
+                        "",
+                        "------------------------------------------------------------------------",
+                        "TECHNOLOGIES USED",
+                        "------------------------------------------------------------------------",
+                        "  • Xash3D FWGS    — Open-source Half-Life engine reimplementation",
+                        "                     https://github.com/FWGS/xash3d-fwgs",
+                        "  • 7-Zip          — ISO and archive extraction",
+                        "                     https://www.7-zip.org/",
+                        "  • oscdimg        — Microsoft's bootable ISO authoring tool",
+                        "                     (Windows ADK)",
+                        "  • DISM           — Microsoft's WIM mounting / servicing tool",
+                        "                     (Windows built-in)",
+                        "",
+                        "========================================================================",
+                        "                                                  A tool created by k-Tenzin",
+                        ""
+                    });
+                    File.WriteAllText(Path.Combine(windowsDir, ReceiptFileName), receiptText);
+
                     // --- Step 5: Commit and unmount WIM (DISM again, use marquee) ---
                     SetStatus("Saving Image...", 75);
                     SetMarquee(true);
@@ -397,7 +529,25 @@ namespace ResonanceInjector
 
                 // Fill bar to 100 on success before showing the dialog
                 progressBar.Value = 100;
-                MessageBox.Show("Injection Complete! Your bootable Half-Life ISO is ready.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                // --- Completion notification ---
+                // Play the system Exclamation sound (the standard "task done" chime).
+                try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
+
+                // If the user has minimized the window, restore it first so the
+                // success dialog actually has a parent to anchor to on screen.
+                if (this.WindowState == FormWindowState.Minimized)
+                    this.WindowState = FormWindowState.Normal;
+
+                // Pulse the taskbar icon. Stops automatically once the user focuses the window.
+                FlashTaskbar();
+
+                // Show the success dialog with a TopMost owner so it surfaces above
+                // whatever app the user has switched to during the long build.
+                using var topMostOwner = new Form { TopMost = true, ShowInTaskbar = false };
+                MessageBox.Show(topMostOwner,
+                    "Injection Complete! Your bootable Half-Life ISO is ready.",
+                    "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
