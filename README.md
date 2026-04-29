@@ -10,7 +10,7 @@
 
 Weekend project that hides a fully playable, CPU-rendered port of *Half-Life 1* directly inside the Windows setup screen (WinPE). 
 
-I got the idea while messing around with `autounattend.xml` injections for custom Windows ISOs. The tool drops a discreet Lambda logo behind the standard Windows Setup interface. Click it, and it suspends the installer to launch you into Black Mesa straight from the RAM disk.
+I got the idea while messing around with `autounattend.xml` injections for custom Windows ISOs. The tool drops a discreet Lambda logo behind the standard Windows Setup interface. Click it, and it launches Half-Life.
 
 ## What You Need
 * **A copy of Half-Life 1 on Steam.** * **Important:** You must use the PRE-25th Anniversary version. *(Right-click Half-Life in Steam > Properties > Betas > Beta Participation > select `steam_legacy - Pre-25th Anniversary Build`).*
