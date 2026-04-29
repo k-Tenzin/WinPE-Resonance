@@ -35,6 +35,13 @@
             txtHlDir = new TextBox();
             txtWindowsIso = new TextBox();
             txtExportLoc = new TextBox();
+            btnBrowseHl = new Button();
+            btnBrowseIso = new Button();
+            btnBrowseExport = new Button();
+            label4 = new Label();
+            btnInject = new Button();
+            btnCancel = new Button();
+            lnkGithub = new LinkLabel();
             ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
             SuspendLayout();
             // 
@@ -83,7 +90,7 @@
             txtHlDir.Location = new Point(292, 12);
             txtHlDir.Name = "txtHlDir";
             txtHlDir.ReadOnly = true;
-            txtHlDir.Size = new Size(325, 23);
+            txtHlDir.Size = new Size(253, 23);
             txtHlDir.TabIndex = 4;
             // 
             // txtWindowsIso
@@ -91,7 +98,7 @@
             txtWindowsIso.Location = new Point(292, 57);
             txtWindowsIso.Name = "txtWindowsIso";
             txtWindowsIso.ReadOnly = true;
-            txtWindowsIso.Size = new Size(325, 23);
+            txtWindowsIso.Size = new Size(253, 23);
             txtWindowsIso.TabIndex = 5;
             // 
             // txtExportLoc
@@ -99,14 +106,90 @@
             txtExportLoc.Location = new Point(292, 109);
             txtExportLoc.Name = "txtExportLoc";
             txtExportLoc.ReadOnly = true;
-            txtExportLoc.Size = new Size(325, 23);
+            txtExportLoc.Size = new Size(253, 23);
             txtExportLoc.TabIndex = 6;
+            // 
+            // btnBrowseHl
+            // 
+            btnBrowseHl.Location = new Point(551, 13);
+            btnBrowseHl.Name = "btnBrowseHl";
+            btnBrowseHl.Size = new Size(44, 23);
+            btnBrowseHl.TabIndex = 7;
+            btnBrowseHl.Text = "...";
+            btnBrowseHl.UseVisualStyleBackColor = true;
+            btnBrowseHl.Click += btnBrowseHl_Click;
+            // 
+            // btnBrowseIso
+            // 
+            btnBrowseIso.Location = new Point(551, 57);
+            btnBrowseIso.Name = "btnBrowseIso";
+            btnBrowseIso.Size = new Size(44, 23);
+            btnBrowseIso.TabIndex = 8;
+            btnBrowseIso.Text = "...";
+            btnBrowseIso.UseVisualStyleBackColor = true;
+            btnBrowseIso.Click += btnBrowseIso_Click;
+            // 
+            // btnBrowseExport
+            // 
+            btnBrowseExport.Location = new Point(551, 109);
+            btnBrowseExport.Name = "btnBrowseExport";
+            btnBrowseExport.Size = new Size(44, 23);
+            btnBrowseExport.TabIndex = 9;
+            btnBrowseExport.Text = "...";
+            btnBrowseExport.UseVisualStyleBackColor = true;
+            btnBrowseExport.Click += btnBrowseExport_Click;
+            // 
+            // label4
+            // 
+            label4.BorderStyle = BorderStyle.Fixed3D;
+            label4.Location = new Point(148, 146);
+            label4.Name = "label4";
+            label4.Size = new Size(447, 2);
+            label4.TabIndex = 10;
+            // 
+            // btnInject
+            // 
+            btnInject.Location = new Point(439, 151);
+            btnInject.Name = "btnInject";
+            btnInject.Size = new Size(75, 23);
+            btnInject.TabIndex = 11;
+            btnInject.Text = "Inject";
+            btnInject.UseVisualStyleBackColor = true;
+            btnInject.Click += btnInject_Click;
+            // 
+            // btnCancel
+            // 
+            btnCancel.Location = new Point(520, 151);
+            btnCancel.Name = "btnCancel";
+            btnCancel.Size = new Size(75, 23);
+            btnCancel.TabIndex = 12;
+            btnCancel.Text = "Cancel";
+            btnCancel.UseVisualStyleBackColor = true;
+            btnCancel.Click += btnCancel_Click;
+            // 
+            // lnkGithub
+            // 
+            lnkGithub.AutoSize = true;
+            lnkGithub.Location = new Point(12, 159);
+            lnkGithub.Name = "lnkGithub";
+            lnkGithub.Size = new Size(120, 15);
+            lnkGithub.TabIndex = 13;
+            lnkGithub.TabStop = true;
+            lnkGithub.Text = "v1.0 | View on GitHub";
+            lnkGithub.LinkClicked += lnkGithub_LinkClicked;
             // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(700, 186);
+            ClientSize = new Size(618, 186);
+            Controls.Add(lnkGithub);
+            Controls.Add(btnCancel);
+            Controls.Add(btnInject);
+            Controls.Add(label4);
+            Controls.Add(btnBrowseExport);
+            Controls.Add(btnBrowseIso);
+            Controls.Add(btnBrowseHl);
             Controls.Add(txtExportLoc);
             Controls.Add(txtWindowsIso);
             Controls.Add(txtHlDir);
@@ -114,8 +197,9 @@
             Controls.Add(label2);
             Controls.Add(label1);
             Controls.Add(pictureBox1);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "Form1";
-            Text = "Form1";
+            Text = "WinPE-Resonance: HL1 Injection Tool";
             Load += Form1_Load;
             ((System.ComponentModel.ISupportInitialize)pictureBox1).EndInit();
             ResumeLayout(false);
@@ -131,5 +215,12 @@
         private TextBox txtHlDir;
         private TextBox txtWindowsIso;
         private TextBox txtExportLoc;
+        private Button btnBrowseHl;
+        private Button btnBrowseIso;
+        private Button btnBrowseExport;
+        private Label label4;
+        private Button btnInject;
+        private Button btnCancel;
+        private LinkLabel lnkGithub;
     }
 }
