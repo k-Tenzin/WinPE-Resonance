@@ -7,12 +7,17 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>images\hl.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <None Remove="resources\7z.dll" />
     <None Remove="resources\7z.exe" />
     <None Remove="resources\oscdimg.exe" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="images\hl.ico" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,6 +39,12 @@
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
     </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="images\touhou-cirno.gif">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

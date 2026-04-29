@@ -69,5 +69,15 @@ namespace ResonanceInjector.Properties {
                 return ((System.Drawing.Bitmap)(obj));
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        internal static System.Drawing.Bitmap touhou_cirno {
+            get {
+                object obj = ResourceManager.GetObject("touhou_cirno", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
     }
 }
