@@ -19,11 +19,7 @@
     </application>
   </compatibility>
 
-  <!-- Per-monitor DPI aware so the lambda renders at the right size on any display -->
-  <application xmlns="urn:schemas-microsoft-com:asm.v3">
-    <windowsSettings>
-      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true</dpiAware>
-      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
-    </windowsSettings>
-  </application>
+  <!-- DPI awareness is configured in code via ApplicationConfiguration.Initialize()
+       in Program.cs, so we deliberately do NOT set dpiAware / dpiAwareness here.
+       .NET 8+ emits warning WFAC010 if both places try to configure DPI. -->
 </assembly>

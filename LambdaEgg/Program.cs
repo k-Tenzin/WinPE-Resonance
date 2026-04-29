@@ -26,6 +26,7 @@ namespace LambdaEgg
         // CONFIGURATION (mirrors LambdaEgg.ahk)
         // ==========================================
         private const string SetupExe   = @"X:\setup.exe";
+        private const string SetupProcessName = "setup"; // for Process.GetProcessesByName (no .exe)
         private const string GameDir    = @"X:\Program Files (x86)\Half-Life-Portable";
         private const string EnginePath = @"X:\Program Files (x86)\Half-Life-Portable\xash3d.exe";
         private const string EngineArgs = "-ref soft -width 800 -height 600 +fps_max 60";
@@ -34,8 +35,12 @@ namespace LambdaEgg
         // Any pixel of exactly this color in the form or bitmap becomes click-through.
         private static readonly Color TransparencyColor = Color.FromArgb(25, 0, 82);
 
-        private Process? setupProcess;
         private System.Windows.Forms.Timer? watchdog;
+        private DateTime watchdogStart = DateTime.MinValue;
+        // Grace period before the watchdog starts caring about setup.exe being gone.
+        // Without this, the watchdog can fire before setup has registered in the process list
+        // and we exit immediately. Mirrors the AHK Sleep, 3000.
+        private static readonly TimeSpan WatchdogGracePeriod = TimeSpan.FromSeconds(3);
 
         // Don't steal focus when the form first appears (matches AHK "NoActivate")
         protected override bool ShowWithoutActivation => true;
@@ -63,9 +68,17 @@ namespace LambdaEgg
             TopMost = false;
 
             // --- Load lambda.bmp from same directory as the exe ---
-            // AppContext.BaseDirectory points to the directory containing the exe,
-            // even in single-file deployments.
-            string bmpPath = Path.Combine(AppContext.BaseDirectory, "lambda.bmp");
+            // CRITICAL: In a single-file self-contained build, AppContext.BaseDirectory
+            // points to a temp extraction folder (%TEMP%\.net\...), NOT the exe's actual
+            // location. We must use Environment.ProcessPath to find the real exe directory.
+            // This also mirrors AHK's `SetWorkingDir %A_ScriptDir%`.
+            string exeDir = Path.GetDirectoryName(Environment.ProcessPath ?? string.Empty) ?? string.Empty;
+            string bmpPath = Path.Combine(exeDir, "lambda.bmp");
+
+            // Set the working directory to match the exe's location so any relative
+            // paths (including the engine launch later) resolve correctly.
+            try { Directory.SetCurrentDirectory(exeDir); } catch { }
+
             Image lambdaImage;
             try
             {
@@ -73,39 +86,46 @@ namespace LambdaEgg
             }
             catch
             {
-                // If the bmp is missing, there's nothing useful to show — bail out silently.
-                BeginInvoke(new Action(Close));
-                return;
+                // Without the bmp the launcher has no UI. Show a fallback solid-color form
+                // so the process stays alive (matches AHK's #Persistent behavior) and the
+                // watchdog still functions. Otherwise winpeshl reboots immediately.
+                ClientSize = new Size(1, 1);
+                Opacity = 0;
+                lambdaImage = new Bitmap(1, 1);
             }
 
-            ClientSize = lambdaImage.Size;
-
-            var pictureBox = new PictureBox
+            // Only set ClientSize / add the PictureBox if we successfully loaded the real image.
+            // Otherwise we already configured a 1x1 invisible form above.
+            bool hasRealImage = lambdaImage.Width > 1 || lambdaImage.Height > 1;
+            if (hasRealImage)
             {
-                Image = lambdaImage,
-                Location = new Point(0, 0),
-                Size = lambdaImage.Size,
-                SizeMode = PictureBoxSizeMode.AutoSize,
-                BackColor = TransparencyColor,
-                Cursor = Cursors.Hand
-            };
-            pictureBox.Click += LaunchHalfLife;
-            Controls.Add(pictureBox);
+                ClientSize = lambdaImage.Size;
 
-            // --- Launch Windows Setup and start watching it ---
+                var pictureBox = new PictureBox
+                {
+                    Image = lambdaImage,
+                    Location = new Point(0, 0),
+                    Size = lambdaImage.Size,
+                    SizeMode = PictureBoxSizeMode.AutoSize,
+                    BackColor = TransparencyColor,
+                    Cursor = Cursors.Hand
+                };
+                pictureBox.Click += LaunchHalfLife;
+                Controls.Add(pictureBox);
+            }
+
+            // --- Launch Windows Setup ---
+            // We deliberately do NOT track this Process object for the watchdog.
+            // Earlier behavior tied the watchdog to whichever process was last spawned,
+            // which meant closing the game (xash3d.exe) could trigger the reboot path.
+            // The watchdog below polls by process NAME so only setup.exe matters.
             try
             {
-                setupProcess = Process.Start(new ProcessStartInfo
+                Process.Start(new ProcessStartInfo
                 {
                     FileName = SetupExe,
                     UseShellExecute = false
                 });
-
-                if (setupProcess != null)
-                {
-                    setupProcess.EnableRaisingEvents = true;
-                    setupProcess.Exited += OnSetupExited;
-                }
             }
             catch
             {
@@ -113,13 +133,29 @@ namespace LambdaEgg
                 // Keep the lambda visible so they can still click it.
             }
 
-            // Backup polling watchdog in case the Exited event misfires
-            // (rare, but matches the original AHK 1-second polling exactly).
+            // Watchdog: every 1s, check whether ANY process named setup.exe is running.
+            // If the answer is no AND we're past the grace period, exit so winpeshl reboots.
+            // This explicitly ignores xash3d.exe so opening / closing the game is free.
+            watchdogStart = DateTime.UtcNow;
             watchdog = new System.Windows.Forms.Timer { Interval = 1000 };
             watchdog.Tick += (s, e) =>
             {
-                if (setupProcess != null && setupProcess.HasExited)
-                    Application.Exit();
+                // During the grace period, do nothing. Setup needs a moment to appear.
+                if (DateTime.UtcNow - watchdogStart < WatchdogGracePeriod) return;
+
+                bool setupRunning;
+                try
+                {
+                    setupRunning = Process.GetProcessesByName(SetupProcessName).Length > 0;
+                }
+                catch
+                {
+                    // If we can't enumerate processes for any reason, assume setup is
+                    // still alive rather than risk an unwanted reboot.
+                    setupRunning = true;
+                }
+
+                if (!setupRunning) Application.Exit();
             };
             watchdog.Start();
         }
@@ -131,15 +167,6 @@ namespace LambdaEgg
             // (Matches AHK "WinSet, Bottom".)
             SetWindowPos(Handle, HWND_BOTTOM, 0, 0, 0, 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        }
-
-        private void OnSetupExited(object? sender, EventArgs e)
-        {
-            // Process.Exited fires on a thread pool thread — marshal back to UI
-            if (IsHandleCreated)
-                BeginInvoke(new Action(Application.Exit));
-            else
-                Application.Exit();
         }
 
         private void LaunchHalfLife(object? sender, EventArgs e)

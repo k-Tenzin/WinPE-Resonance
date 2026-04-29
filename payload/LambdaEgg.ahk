@@ -21,16 +21,24 @@ Gui, Show, Center NoActivate, LambdaEgg
 WinSet, TransColor, %TransKey%, LambdaEgg
 WinSet, Bottom,, LambdaEgg
 
-; Launch setup and capture its Unique ID (PID)
-Run, X:\setup.exe, , , SetupPID
+; Launch setup. We DON'T rely on the PID returned here for the watchdog,
+; because closing the game (xash3d.exe) was previously triggering the
+; reboot path. Instead we watch by process NAME so only setup.exe matters.
+Run, X:\setup.exe
+
+; Give setup a moment to actually appear in the process list before we
+; start the watchdog. Otherwise the watchdog could fire on the very
+; first tick (before setup has registered) and exit immediately.
+Sleep, 3000
 
 ; Start a "Watchdog" timer that checks every 1000ms (1 second)
 SetTimer, MonitorSetup, 1000
 return
 
-; verify if the setup is still running, if not, exit the script
+; Watchdog: only exits if setup.exe is no longer running.
+; Xash3d.exe (the game) opening / closing is irrelevant here.
 MonitorSetup:
-Process, Exist, %SetupPID%
+Process, Exist, setup.exe
 if (ErrorLevel = 0) 
 {
     ExitApp
