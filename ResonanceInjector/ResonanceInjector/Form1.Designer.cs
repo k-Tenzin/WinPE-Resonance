@@ -43,6 +43,7 @@
             btnInject = new Button();
             btnCancel = new Button();
             lnkGithub = new LinkLabel();
+            progressBar = new ProgressBar();
             ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
             SuspendLayout();
             // 
@@ -180,11 +181,20 @@
             lnkGithub.Text = "v1.0 | View on GitHub";
             lnkGithub.LinkClicked += lnkGithub_LinkClicked;
             // 
+            // progressBar
+            // 
+            progressBar.Location = new Point(148, 152);
+            progressBar.Name = "progressBar";
+            progressBar.Size = new Size(285, 23);
+            progressBar.Style = ProgressBarStyle.Continuous;
+            progressBar.TabIndex = 14;
+            // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(618, 186);
+            ClientSize = new Size(618, 187);
+            Controls.Add(progressBar);
             Controls.Add(lnkGithub);
             Controls.Add(btnCancel);
             Controls.Add(btnInject);
@@ -225,5 +235,6 @@
         private Button btnInject;
         private Button btnCancel;
         private LinkLabel lnkGithub;
+        private ProgressBar progressBar;
     }
 }

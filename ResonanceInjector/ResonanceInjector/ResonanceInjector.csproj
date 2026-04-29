@@ -14,6 +14,7 @@
     <None Remove="resources\7z.dll" />
     <None Remove="resources\7z.exe" />
     <None Remove="resources\oscdimg.exe" />
+    <None Remove="resources\engine.zip" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +25,7 @@
     <EmbeddedResource Include="resources\7z.dll" />
     <EmbeddedResource Include="resources\7z.exe" />
     <EmbeddedResource Include="resources\oscdimg.exe" />
+    <EmbeddedResource Include="resources\engine.zip" />
   </ItemGroup>
 
   <ItemGroup>

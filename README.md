@@ -22,7 +22,7 @@ I got the idea while messing around with `autounattend.xml` injections for custo
 * **[Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs)** for the open-source GoldSrc engine clone.
 * **[Mesa3D (pal1000)](https://github.com/pal1000/mesa-dist-win)** for the CPU-based OpenGL wrapper (`opengl32.dll`), allowing the game to render without native GPU drivers.
 * **[FWGS HLSDK-Portable](https://github.com/FWGS/hlsdk-portable)** & the **PCGamingWiki Community** for the 64-bit engine DLLs and logic libraries.
-* **AutoHotkey**, **7-Zip**, and Microsoft's **oscdimg** for powering the injection pipeline.
+* **7-Zip** and Microsoft's **oscdimg** for powering the injection pipeline.
 
 ## Legal Disclaimer
 **There are zero copyrighted Valve assets in this repo.** This project only distributes open-source engine wrappers and my own custom scripts. The injector strictly requires you to own the game and pulls the assets locally from your own PC.
