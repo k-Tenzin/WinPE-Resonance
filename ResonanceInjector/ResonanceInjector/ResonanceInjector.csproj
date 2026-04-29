@@ -22,10 +22,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="resources\7z.dll" />
-    <EmbeddedResource Include="resources\7z.exe" />
-    <EmbeddedResource Include="resources\oscdimg.exe" />
-    <EmbeddedResource Include="resources\engine.zip" />
+    <EmbeddedResource Include="resources\7z.dll">
+      <LogicalName>ResonanceInjector.7z.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="resources\7z.exe">
+      <LogicalName>ResonanceInjector.7z.exe</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="resources\oscdimg.exe">
+      <LogicalName>ResonanceInjector.oscdimg.exe</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="resources\engine.zip">
+      <LogicalName>ResonanceInjector.engine.zip</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>
