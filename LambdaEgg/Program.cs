@@ -29,7 +29,7 @@ namespace LambdaEgg
         private const string SetupProcessName = "setup"; // for Process.GetProcessesByName (no .exe)
         private const string GameDir    = @"X:\Program Files (x86)\Half-Life-Portable";
         private const string EnginePath = @"X:\Program Files (x86)\Half-Life-Portable\xash3d.exe";
-        private const string EngineArgs = "-ref soft -width 800 -height 600 +fps_max 60";
+        private const string EngineArgs = "-ref soft -width 800 -height 600 +fps_max 60 -dev 2";
 
         // Magic transparency color: RGB(25, 0, 82) — matches AHK TransKey "190052".
         // Any pixel of exactly this color in the form or bitmap becomes click-through.
@@ -173,13 +173,15 @@ namespace LambdaEgg
         {
             try
             {
-                Process.Start(new ProcessStartInfo
+                var psi = new ProcessStartInfo
                 {
                     FileName = EnginePath,
                     Arguments = EngineArgs,
                     WorkingDirectory = GameDir,
                     UseShellExecute = false
-                });
+                };
+                psi.EnvironmentVariables["SDL_AUDIODRIVER"] = "wasapi";
+                Process.Start(psi);
             }
             catch
             {
