@@ -178,7 +178,7 @@
             lnkGithub.Size = new Size(120, 15);
             lnkGithub.TabIndex = 13;
             lnkGithub.TabStop = true;
-            lnkGithub.Text = "v1.0 | View on GitHub";
+            lnkGithub.Text = "v1.1 | View on GitHub";
             lnkGithub.LinkClicked += lnkGithub_LinkClicked;
             // 
             // progressBar

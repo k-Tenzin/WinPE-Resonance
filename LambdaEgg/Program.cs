@@ -1,9 +1,5 @@
-using System;
 using System.Diagnostics;
-using System.Drawing;
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows.Forms;
 
 namespace LambdaEgg
 {
@@ -29,14 +25,14 @@ namespace LambdaEgg
         private const string SetupProcessName = "setup"; // for Process.GetProcessesByName (no .exe)
         private const string GameDir    = @"X:\Program Files (x86)\Half-Life-Portable";
         private const string EnginePath = @"X:\Program Files (x86)\Half-Life-Portable\xash3d.exe";
-        private const string EngineArgs = "-ref soft -width 800 -height 600 +fps_max 60";
+        private const string EngineArgs = "-ref soft -width 800 -height 600 +fps_max 60 -dev 2";
 
         // Magic transparency color: RGB(25, 0, 82) — matches AHK TransKey "190052".
         // Any pixel of exactly this color in the form or bitmap becomes click-through.
         private static readonly Color TransparencyColor = Color.FromArgb(25, 0, 82);
 
         private System.Windows.Forms.Timer? watchdog;
-        private DateTime watchdogStart = DateTime.MinValue;
+        private DateTime watchdogStart;
         // Grace period before the watchdog starts caring about setup.exe being gone.
         // Without this, the watchdog can fire before setup has registered in the process list
         // and we exit immediately. Mirrors the AHK Sleep, 3000.
@@ -71,7 +67,6 @@ namespace LambdaEgg
             // CRITICAL: In a single-file self-contained build, AppContext.BaseDirectory
             // points to a temp extraction folder (%TEMP%\.net\...), NOT the exe's actual
             // location. We must use Environment.ProcessPath to find the real exe directory.
-            // This also mirrors AHK's `SetWorkingDir %A_ScriptDir%`.
             string exeDir = Path.GetDirectoryName(Environment.ProcessPath ?? string.Empty) ?? string.Empty;
             string bmpPath = Path.Combine(exeDir, "lambda.bmp");
 
@@ -80,23 +75,23 @@ namespace LambdaEgg
             try { Directory.SetCurrentDirectory(exeDir); } catch { }
 
             Image lambdaImage;
+            bool hasRealImage;
             try
             {
                 lambdaImage = Image.FromFile(bmpPath);
+                hasRealImage = true;
             }
             catch
             {
-                // Without the bmp the launcher has no UI. Show a fallback solid-color form
+                // Without the bmp the launcher has no UI. Show a fallback invisible form
                 // so the process stays alive (matches AHK's #Persistent behavior) and the
                 // watchdog still functions. Otherwise winpeshl reboots immediately.
                 ClientSize = new Size(1, 1);
                 Opacity = 0;
                 lambdaImage = new Bitmap(1, 1);
+                hasRealImage = false;
             }
 
-            // Only set ClientSize / add the PictureBox if we successfully loaded the real image.
-            // Otherwise we already configured a 1x1 invisible form above.
-            bool hasRealImage = lambdaImage.Width > 1 || lambdaImage.Height > 1;
             if (hasRealImage)
             {
                 ClientSize = lambdaImage.Size;
@@ -160,6 +155,18 @@ namespace LambdaEgg
             watchdog.Start();
         }
 
+        // Dispose of the watchdog Timer when the form closes.
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                watchdog?.Stop();
+                watchdog?.Dispose();
+                watchdog = null;
+            }
+            base.Dispose(disposing);
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
@@ -173,13 +180,15 @@ namespace LambdaEgg
         {
             try
             {
-                Process.Start(new ProcessStartInfo
+                var psi = new ProcessStartInfo
                 {
                     FileName = EnginePath,
                     Arguments = EngineArgs,
                     WorkingDirectory = GameDir,
                     UseShellExecute = false
-                });
+                };
+                psi.EnvironmentVariables["SDL_AUDIODRIVER"] = "wasapi";
+                Process.Start(psi);
             }
             catch
             {
