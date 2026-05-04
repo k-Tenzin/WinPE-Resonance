@@ -1,19 +1,14 @@
-using System;
 using System.Diagnostics;
-using System.Drawing;
-using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 using Microsoft.Win32;
 
 namespace ResonanceInjector
 {
     public partial class Form1 : Form
     {
-        private bool isAnimationActive = false;
-        private int clickCount = 0;
+        private bool isAnimationActive;
+        private int clickCount;
         private DateTime lastClickTime = DateTime.MinValue;
 
         // Marker file written into the WIM at Windows\ResonanceInjector.receipt
@@ -23,7 +18,7 @@ namespace ResonanceInjector
         private const string ReceiptVersion  = "1";
 
         // Tracks whether an injection is currently running so we can warn before closing the form
-        private bool isInjecting = false;
+        private bool isInjecting;
 
         // --- Win32 taskbar flash interop ---
         // FlashWindowEx is the standard "hey, look at me" notification used by Discord, Slack, etc.
@@ -64,7 +59,6 @@ namespace ResonanceInjector
         public Form1()
         {
             InitializeComponent();
-            this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             pictureBox1.BackColor = Color.Transparent;
             this.FormClosing += Form1_FormClosing;
@@ -72,7 +66,7 @@ namespace ResonanceInjector
 
         // Warns the user if they try to close the form during an active injection.
         // Aborting mid-flight can leave a dangling DISM mount that requires manual cleanup.
-        private void Form1_FormClosing(object sender, FormClosingEventArgs e)
+        private void Form1_FormClosing(object? sender, FormClosingEventArgs e)
         {
             if (!isInjecting) return;
 
@@ -230,8 +224,6 @@ namespace ResonanceInjector
             {
                 // Cheap filename heuristic: if the file looks like one of OUR previously
                 // produced outputs, the user almost certainly meant to pick the original.
-                // This is just a hint — the deep receipt check at inject time is what
-                // actually enforces correctness.
                 string fileName = Path.GetFileNameWithoutExtension(ofd.FileName);
                 if (fileName.EndsWith("-HL", StringComparison.OrdinalIgnoreCase))
                 {
@@ -245,7 +237,7 @@ namespace ResonanceInjector
 
                 txtWindowsIso.Text = ofd.FileName;
                 txtExportLoc.Text = Path.Combine(
-                    Path.GetDirectoryName(ofd.FileName),
+                    Path.GetDirectoryName(ofd.FileName)!,
                     Path.GetFileNameWithoutExtension(ofd.FileName) + "-HL.iso");
             }
         }
@@ -437,7 +429,7 @@ namespace ResonanceInjector
                     // --- Step 3: Inject engine binaries ---
                     // NOTE: This path must match GameDir in LambdaEgg.ahk (X:\Program Files (x86)\Half-Life-Portable)
                     // engine.zip already contains a top-level Half-Life-Portable\ folder, so we extract
-                    // into the PARENT directory to avoid double-nesting (Half-Life-Portable\Half-Life-Portable\...)
+                    // into the PARENT directory to avoid double-nesting.
                     SetStatus("Injecting Engine...", 45);
                     string parentDir = Path.Combine(mountDir, @"Program Files (x86)");
                     string gameDir = Path.Combine(parentDir, "Half-Life-Portable");
@@ -449,8 +441,6 @@ namespace ResonanceInjector
                     RunCLI("xcopy.exe", $"\"{Path.Combine(hlDir, "valve")}\\*\" \"{Path.Combine(gameDir, "valve")}\\\" /E /I /H /Y");
 
                     // --- Step 4.5: Install WinPE shell hook ---
-                    // winpeshl.ini lives in System32; LambdaEgg.exe + lambda.bmp live in Windows
-                    // (per %SYSTEMROOT%\LambdaEgg.exe in the ini and the relative bmp path in the script).
                     SetStatus("Installing Boot Shell...", 70);
                     string windowsDir = Path.Combine(mountDir, "Windows");
                     string system32Dir = Path.Combine(windowsDir, "System32");
@@ -461,58 +451,52 @@ namespace ResonanceInjector
 
                     // --- Step 4.6: Drop the receipt marker ---
                     // Tiny text file that proves this WIM has been processed by ResonanceInjector.
-                    // The deep-check at inject time looks for this file inside boot.wim to
-                    // detect already-injected source ISOs even when the filename has been changed.
-                    // We also write the receipt as a human-readable disclaimer—if a curious
-                    // user opens the WIM and finds it, they should know exactly what happened
-                    // and where it came from.
+                    // Human-readable disclaimer for any curious user who finds it.
                     DateTime now = DateTime.Now;
-                    string receiptText = string.Join("\r\n", new[]
-                    {
-                        "========================================================================",
-                        "                    RESONANCE INJECTOR — RECEIPT FILE",
-                        "========================================================================",
-                        "",
-                        "DISCLAIMER:",
-                        "This Windows ISO has been MODIFIED by an injection tool. The original",
-                        "image is no longer in its factory state. Half-Life 1 (Xash3D engine)",
-                        "and a custom WinPE shell hook have been embedded into the boot WIM.",
-                        "",
-                        "This is NOT an official Microsoft Windows installation media. Do not",
-                        "redistribute this image as if it were one. The original Windows ISO",
-                        "that this was built from has not been altered.",
-                        "",
-                        "------------------------------------------------------------------------",
-                        "INJECTION DETAILS",
-                        "------------------------------------------------------------------------",
-                        $"Tool:           ResonanceInjector",
-                        $"Receipt format: v{ReceiptVersion}",
-                        $"Created (local): {now:yyyy-MM-dd HH:mm:ss zzz}",
-                        $"Created (UTC):   {now.ToUniversalTime():yyyy-MM-dd HH:mm:ss} UTC",
-                        $"ISO 8601 UTC:    {now.ToUniversalTime():O}",
-                        "",
-                        "------------------------------------------------------------------------",
-                        "PROJECT",
-                        "------------------------------------------------------------------------",
-                        "Source code, documentation, and issue tracker:",
-                        "   https://github.com/k-Tenzin/WinPE-Resonance",
-                        "",
-                        "------------------------------------------------------------------------",
-                        "TECHNOLOGIES USED",
-                        "------------------------------------------------------------------------",
-                        "  • Xash3D FWGS    — Open-source Half-Life engine reimplementation",
-                        "                     https://github.com/FWGS/xash3d-fwgs",
-                        "  • 7-Zip          — ISO and archive extraction",
-                        "                     https://www.7-zip.org/",
-                        "  • oscdimg        — Microsoft's bootable ISO authoring tool",
-                        "                     (Windows ADK)",
-                        "  • DISM           — Microsoft's WIM mounting / servicing tool",
-                        "                     (Windows built-in)",
-                        "",
-                        "========================================================================",
-                        "                                                  A tool created by k-Tenzin",
-                        ""
-                    });
+                    string receiptText =
+                        "========================================================================\r\n" +
+                        "                    RESONANCE INJECTOR — RECEIPT FILE\r\n" +
+                        "========================================================================\r\n" +
+                        "\r\n" +
+                        "DISCLAIMER:\r\n" +
+                        "This Windows ISO has been MODIFIED by an injection tool. The original\r\n" +
+                        "image is no longer in its factory state. Half-Life 1 (Xash3D engine)\r\n" +
+                        "and a custom WinPE shell hook have been embedded into the boot WIM.\r\n" +
+                        "\r\n" +
+                        "This is NOT an official Microsoft Windows installation media. Do not\r\n" +
+                        "redistribute this image as if it were one. The original Windows ISO\r\n" +
+                        "that this was built from has not been altered.\r\n" +
+                        "\r\n" +
+                        "------------------------------------------------------------------------\r\n" +
+                        "INJECTION DETAILS\r\n" +
+                        "------------------------------------------------------------------------\r\n" +
+                        "Tool:           ResonanceInjector\r\n" +
+                       $"Receipt format: v{ReceiptVersion}\r\n" +
+                       $"Created (local): {now:yyyy-MM-dd HH:mm:ss zzz}\r\n" +
+                       $"Created (UTC):   {now.ToUniversalTime():yyyy-MM-dd HH:mm:ss} UTC\r\n" +
+                       $"ISO 8601 UTC:    {now.ToUniversalTime():O}\r\n" +
+                        "\r\n" +
+                        "------------------------------------------------------------------------\r\n" +
+                        "PROJECT\r\n" +
+                        "------------------------------------------------------------------------\r\n" +
+                        "Source code, documentation, and issue tracker:\r\n" +
+                        "   https://github.com/k-Tenzin/WinPE-Resonance\r\n" +
+                        "\r\n" +
+                        "------------------------------------------------------------------------\r\n" +
+                        "TECHNOLOGIES USED\r\n" +
+                        "------------------------------------------------------------------------\r\n" +
+                        "  • Xash3D FWGS    — Open-source Half-Life engine reimplementation\r\n" +
+                        "                     https://github.com/FWGS/xash3d-fwgs\r\n" +
+                        "  • 7-Zip          — ISO and archive extraction\r\n" +
+                        "                     https://www.7-zip.org/\r\n" +
+                        "  • oscdimg        — Microsoft's bootable ISO authoring tool\r\n" +
+                        "                     (Windows ADK)\r\n" +
+                        "  • DISM           — Microsoft's WIM mounting / servicing tool\r\n" +
+                        "                     (Windows built-in)\r\n" +
+                        "\r\n" +
+                        "========================================================================\r\n" +
+                        "                                                  A tool created by k-Tenzin\r\n";
+
                     File.WriteAllText(Path.Combine(windowsDir, ReceiptFileName), receiptText);
 
                     // --- Step 5: Commit and unmount WIM (DISM again, use marquee) ---
@@ -531,19 +515,13 @@ namespace ResonanceInjector
                 progressBar.Value = 100;
 
                 // --- Completion notification ---
-                // Play the system Exclamation sound (the standard "task done" chime).
                 try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
 
-                // If the user has minimized the window, restore it first so the
-                // success dialog actually has a parent to anchor to on screen.
                 if (this.WindowState == FormWindowState.Minimized)
                     this.WindowState = FormWindowState.Normal;
 
-                // Pulse the taskbar icon. Stops automatically once the user focuses the window.
                 FlashTaskbar();
 
-                // Show the success dialog with a TopMost owner so it surfaces above
-                // whatever app the user has switched to during the long build.
                 using var topMostOwner = new Form { TopMost = true, ShowInTaskbar = false };
                 MessageBox.Show(topMostOwner,
                     "Injection Complete! Your bootable Half-Life ISO is ready.",
@@ -586,7 +564,7 @@ namespace ResonanceInjector
                 UseShellExecute = false,
                 RedirectStandardError = true
             };
-            using var p = Process.Start(psi);
+            using var p = Process.Start(psi)!;
             string err = p.StandardError.ReadToEnd(); // Drain buffer before WaitForExit to prevent pipe deadlock
             p.WaitForExit();
             if (p.ExitCode != 0) throw new Exception($"CLI Tool failed ({Path.GetFileName(exe)}).\nError: {err}");
